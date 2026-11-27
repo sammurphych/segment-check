@@ -10,8 +10,8 @@ links to the activity, and you decide whether to use Strava's own **Flag**.
 ## Why
 
 You run a segment well and think you've taken the KOM. Then you look at the leaderboard and find a completely
-ridiculous mark sitting at the top: a 150 m climb in 8 seconds, which is 67 km/h uphill. Somebody left their
-watch running in the car, and Strava left the time up. How Strava doesn't flag these automatically, I don't know.
+ridiculous mark sitting at the top: a 150 m climb in 8 seconds, which is 67 km/h uphill. It was probably a watch
+left running in a car, and Strava left the time up. How Strava doesn't flag these automatically, I don't know.
 
 segment-check shows you those marks the moment you open a segment. Each time gets a label: red **Impossible**
 when it beats grade-adjusted world-record pace, amber **Review** when it's close, green **OK** otherwise. Next to
