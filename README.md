@@ -17,12 +17,38 @@ segment-check shows you those marks the moment you open a segment. Each time get
 when it beats grade-adjusted world-record pace, amber **Review** when it's close, green **OK** otherwise. Next to
 each suspicious time is a link to the activity, so you can take matters into your own hands and flag it.
 
-## Install
+## What it does
 
-1. Install [Violentmonkey](https://violentmonkey.github.io/) or Tampermonkey.
-2. `npm install && npm run build`
-3. Open `userscript/segment-check.user.js` in the extension (drag it into the dashboard, or open the raw file
-   from GitHub) and install it.
+When you open a running segment on strava.com, the script:
+
+- **Labels every time** on the page: the CR, KOM and QOM in the sidebar, and each row of the leaderboard.
+- **Explains each label** when you hover over it. It shows the time's raw and grade-adjusted speed, and the
+  world records on either side of the segment's length that it was checked against.
+- **Links to the activity** next to every Impossible or Review time, so you can open it and judge for yourself.
+- **Keeps a log** of every segment you've opened and its verdicts. Download it as a CSV with the button at the
+  bottom right of the page.
+
+It works on any Strava display language and units, and it never sends your data anywhere.
+
+## Set it up yourself
+
+You need a desktop browser: Chrome, Edge, Firefox or Safari. It takes about two minutes.
+
+1. **Install Violentmonkey**, a free extension that runs userscripts. Get it from
+   [violentmonkey.github.io](https://violentmonkey.github.io/) or your browser's extension store. Tampermonkey
+   works too.
+2. **Install the script.** Open
+   [segment-check.user.js](https://raw.githubusercontent.com/sammurphych/segment-check/main/userscript/segment-check.user.js).
+   Violentmonkey shows an install page, so click **Install**. It checks this link for updates, so you get new
+   records and fixes automatically.
+3. **Chrome and Edge only:** open `chrome://extensions` (or `edge://extensions`) and turn on **Developer mode** at
+   the top right. Recent versions of Chrome won't run userscripts without it.
+4. **Try it.** Sign in to strava.com and open a running segment, for example
+   [Short climb to cafe](https://www.strava.com/segments/5788776), which has an 8 second KOM. Reload the page, and
+   you should see red, amber and green labels next to the times.
+
+If no labels appear, click the Violentmonkey icon in your toolbar. "Segment check" should be listed and turned
+on for the page.
 
 ## The rule
 
@@ -71,7 +97,8 @@ segment-check CSV** button at the bottom right of a segment page saves the whole
 
 The records live in [data/world_records.csv](data/world_records.csv), one row per sex and distance. Every row has
 its World Athletics source URL and an `as_of` date. When a record falls, edit that row's `time_s`, `holder`,
-`date` and `as_of`, run `npm test` and `npm run build`, and reinstall the userscript.
+`date` and `as_of`. Then raise `version` in `package.json`, run `npm test` and `npm run build`, and push.
+Violentmonkey installs an update only when the version goes up.
 
 ## Development
 

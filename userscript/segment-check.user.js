@@ -1,9 +1,11 @@
 // ==UserScript==
 // @name         Segment check
 // @namespace    https://github.com/sammurphych/segment-check
-// @version      0.1.0
+// @version      0.1.1
 // @description  Flags Strava segment times faster than grade-adjusted world-record pace
 // @match        https://www.strava.com/segments/*
+// @downloadURL  https://raw.githubusercontent.com/sammurphych/segment-check/main/userscript/segment-check.user.js
+// @updateURL    https://raw.githubusercontent.com/sammurphych/segment-check/main/userscript/segment-check.user.js
 // @grant        GM_getValue
 // @grant        GM_setValue
 // @run-at       document-idle
