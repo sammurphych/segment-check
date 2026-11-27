@@ -52,6 +52,8 @@ You need a desktop browser: Chrome, Edge, Firefox or Safari. It takes about two 
 4. **Try it.** Sign in to strava.com and open a running segment, for example
    [Short climb to cafe](https://www.strava.com/segments/5788776), which has an 8 second KOM. Reload the page, and
    you should see red, amber and green labels next to the times.
+5. **Try a report.** Click **Report** next to the 8 second KOM. A new tab opens on Strava's review screen with
+   a green note at the top. Click **Submit** if you agree, or close the tab.
 
 If no labels appear, click the Violentmonkey icon in your toolbar. "Segment check" should be listed and turned
 on for the page.
@@ -84,6 +86,22 @@ A segment is timed from a moving start, but the 100 m record starts from blocks,
 fastest speed ever measured (Bolt's 12.42 m/s split in Berlin, 2009). Beating record pace there is only
 **Review**.
 
+## Reporting
+
+**Report** opens the activity and walks Strava's **Report Activity** box for you:
+
+1. It clicks **Report Activity** in the activity's **…** menu.
+2. It chooses **Questionable activity data**.
+3. It chooses **Bad GPS data**.
+4. It stops on **Review before submitting**, with a green note at the top of the page.
+
+You click **Submit**. The script never submits a report itself. Strava's terms don't allow automated actions on
+the site, and a report you've read and sent yourself is the one Strava should act on. For the same reason there
+is no comment and no bulk submit: **Report all Impossible** only opens the tabs.
+
+If Strava changes its report box and the script can't find a step, the tab shows a red note instead, with the
+steps to follow by hand. Reloading the tab doesn't open the box again.
+
 ## What it can't do
 
 - It uses no Strava API. Since June 2026 the API needs a paid subscription, has no leaderboard or KOM/QOM data,
@@ -92,7 +110,8 @@ fastest speed ever measured (Bolt's 12.42 m/s split in Berlin, 2009). Beating re
 - It reads the leaderboard the page loaded with. After changing a leaderboard filter or page, reload to check
   the new rows.
 - GPS errors, a wrong activity type (a ride logged as a run) and a mis-drawn segment all look like impossible
-  times. The badge tells you where to look; it doesn't prove anything.
+  times. The label tells you where to look; it doesn't prove anything. Look at the activity before you submit
+  a report.
 
 ## The log
 
@@ -120,8 +139,8 @@ npm run build   # writes userscript/segment-check.user.js
 | `src/page.js` | Reads a strava.com segment page from the data it embeds (`__NEXT_DATA__`), so it works in any display language or units |
 | `src/badge.js`, `src/main.js` | The in-page badges, the log and the CSV download |
 | `src/report.js` | Opens Strava's report box on an activity page and chooses the reasons, without submitting |
-| `test/fixtures/report/` | Strava's report box at each step, saved from a live page |
 | `test/fixtures/` | Saved Strava segment pages the parser is tested against |
+| `test/fixtures/report/` | Strava's report box at each step, saved from a live page |
 | `scripts/sanitise-fixture.mjs` | Removes names, your athlete id and session tokens from a saved page |
 
 ### Adding a fixture
