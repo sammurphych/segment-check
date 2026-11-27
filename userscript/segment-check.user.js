@@ -1,13 +1,15 @@
 // ==UserScript==
 // @name         Segment check
 // @namespace    https://github.com/sammurphych/segment-check
-// @version      0.1.1
+// @version      0.2.0
 // @description  Flags Strava segment times faster than grade-adjusted world-record pace
 // @match        https://www.strava.com/segments/*
+// @match        https://www.strava.com/activities/*
 // @downloadURL  https://raw.githubusercontent.com/sammurphych/segment-check/main/userscript/segment-check.user.js
 // @updateURL    https://raw.githubusercontent.com/sammurphych/segment-check/main/userscript/segment-check.user.js
 // @grant        GM_getValue
 // @grant        GM_setValue
+// @grant        GM_openInTab
 // @run-at       document-idle
 // ==/UserScript==
 (() => {
@@ -40,10 +42,10 @@
     let length = 0;
     let cost = 0;
     for (let k = 1; k < points; k++) {
-      const run2 = profile.distance[k] - profile.distance[k - 1];
-      if (run2 <= 0) continue;
-      length += run2;
-      cost += run2 * energyCost((profile.elevation[k] - profile.elevation[k - 1]) / run2);
+      const run = profile.distance[k] - profile.distance[k - 1];
+      if (run <= 0) continue;
+      length += run;
+      cost += run * energyCost((profile.elevation[k] - profile.elevation[k - 1]) / run);
     }
     return length > 0 ? cost / (length * energyCost(0)) : energyCost(grade) / energyCost(0);
   }
@@ -152,6 +154,40 @@
     return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
   }
 
+  // src/report.js
+  var REPORT_HASH = "#segment-check-report";
+  var REPORT_CHOICES = ["Questionable", "BadGpsData"];
+  var MODAL = '[aria-label="Report Modal"]';
+  var reportUrl = (activityUrl2) => `${activityUrl2}${REPORT_HASH}`;
+  var findTrigger = (doc) => doc.querySelector('#report-activity-mfe button[aria-haspopup="dialog"]');
+  var findChoice = (doc, value) => doc.querySelector(`${MODAL} input[type="radio"][value="${value}"]`);
+  var findReview = (doc) => doc.querySelector(`${MODAL} [data-testid="report-entry"]`) ? doc.querySelector(MODAL) : null;
+  function waitFor(doc, find, timeoutMs) {
+    return new Promise((resolve, reject) => {
+      const found = find(doc);
+      if (found) return resolve(found);
+      const observer = new doc.defaultView.MutationObserver(() => {
+        const element = find(doc);
+        if (!element) return;
+        observer.disconnect();
+        clearTimeout(timer);
+        resolve(element);
+      });
+      const timer = setTimeout(() => {
+        observer.disconnect();
+        reject(new Error("Timed out waiting for Strava's report box"));
+      }, timeoutMs);
+      observer.observe(doc.body, { childList: true, subtree: true, attributes: true });
+    });
+  }
+  async function openReport(doc, { timeoutMs = 15e3 } = {}) {
+    (await waitFor(doc, findTrigger, timeoutMs)).click();
+    for (const value of REPORT_CHOICES) {
+      (await waitFor(doc, (d) => findChoice(d, value), timeoutMs)).click();
+    }
+    return waitFor(doc, findReview, timeoutMs);
+  }
+
   // src/badge.js
   var STYLE = {
     [VERDICT.IMPOSSIBLE]: { text: "Impossible", background: "#c62828" },
@@ -168,6 +204,18 @@
     ];
     return lines.join("\n");
   }
+  function activityLink(doc, effort, verdict) {
+    if (verdict === VERDICT.OK || !effort.activityUrl) return null;
+    const impossible = verdict === VERDICT.IMPOSSIBLE;
+    const link = doc.createElement("a");
+    link.href = impossible ? reportUrl(effort.activityUrl) : effort.activityUrl;
+    link.target = "_blank";
+    link.rel = "noopener";
+    link.textContent = impossible ? "Report" : "Check this activity";
+    link.title = impossible ? "Opens the activity with Strava's report box filled in. You click Submit." : "";
+    link.style.cssText = "margin-left:6px;font-size:11px;";
+    return link;
+  }
   function makeBadge(doc, segment, effort, result) {
     const { text, background } = STYLE[result.verdict];
     const wrapper = doc.createElement("span");
@@ -178,15 +226,8 @@
     badge.title = tooltip(segment, result);
     badge.style.cssText = `background:${background};color:#fff;border-radius:3px;padding:1px 5px;font-size:11px;font-weight:600;cursor:help;`;
     wrapper.append(badge);
-    if (result.verdict !== VERDICT.OK && effort.activityUrl) {
-      const link = doc.createElement("a");
-      link.href = effort.activityUrl;
-      link.target = "_blank";
-      link.rel = "noopener";
-      link.textContent = "Check this activity";
-      link.style.cssText = "margin-left:6px;font-size:11px;";
-      wrapper.append(link);
-    }
+    const link = activityLink(doc, effort, result.verdict);
+    if (link) wrapper.append(link);
     return wrapper;
   }
 
@@ -237,12 +278,26 @@
     link.click();
     URL.revokeObjectURL(url);
   }
-  function addDownloadButton() {
-    const button = document.createElement("button");
-    button.textContent = "Download segment-check CSV";
-    button.style.cssText = "position:fixed;bottom:12px;right:12px;z-index:9999;padding:4px 8px;font-size:12px;";
-    button.addEventListener("click", () => downloadCsv(GM_getValue(LOG_KEY, {})));
-    document.body.append(button);
+  function addToolbar(impossibleActivityUrls) {
+    const toolbar = document.createElement("div");
+    toolbar.style.cssText = "position:fixed;bottom:12px;right:12px;z-index:9999;display:flex;gap:6px;";
+    const button = (text, onClick) => {
+      const element = document.createElement("button");
+      element.textContent = text;
+      element.style.cssText = "padding:4px 8px;font-size:12px;";
+      element.addEventListener("click", onClick);
+      toolbar.append(element);
+    };
+    if (impossibleActivityUrls.length > 0) {
+      const count = impossibleActivityUrls.length;
+      button(`Report all Impossible (${count})`, () => {
+        const message = `Open ${count} tab${count === 1 ? "" : "s"}, each with Strava's report box filled in? You click Submit in each one.`;
+        if (!window.confirm(message)) return;
+        for (const url of impossibleActivityUrls) GM_openInTab(reportUrl(url), { active: false });
+      });
+    }
+    button("Download segment-check CSV", () => downloadCsv(GM_getValue(LOG_KEY, {})));
+    document.body.append(toolbar);
   }
   function addBadges(segment, results) {
     const fresh = parseSegmentPage(document);
@@ -253,7 +308,7 @@
       }
     });
   }
-  function run() {
+  function checkSegmentPage() {
     const segment = parseSegmentPage(document);
     if (!segment) return;
     const results = segment.efforts.map((effort) => ({
@@ -280,7 +335,27 @@
     const log = GM_getValue(LOG_KEY, {});
     log[segment.segmentId] = logEntries(segment, results, (/* @__PURE__ */ new Date()).toISOString());
     GM_setValue(LOG_KEY, log);
-    addDownloadButton();
+    const impossible = results.filter(({ result }) => result.verdict === VERDICT.IMPOSSIBLE).map(({ effort }) => effort.activityUrl).filter(Boolean);
+    addToolbar([...new Set(impossible)]);
   }
-  run();
+  function showNotice(text, background) {
+    const notice = document.createElement("div");
+    notice.textContent = text;
+    notice.style.cssText = `position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:10000;background:${background};color:#fff;padding:8px 14px;border-radius:4px;font-size:13px;max-width:90vw;`;
+    document.body.append(notice);
+  }
+  async function startReport() {
+    history.replaceState(null, "", location.pathname + location.search);
+    try {
+      await openReport(document);
+      showNotice("segment-check: reasons chosen. Check them and click Submit.", "#2e7d32");
+    } catch {
+      showNotice(
+        "segment-check couldn't open the report box. Use \u2026 \u2192 Report Activity \u2192 Questionable activity data \u2192 Bad GPS data.",
+        "#c62828"
+      );
+    }
+  }
+  if (location.pathname.startsWith("/segments/")) checkSegmentPage();
+  else if (location.pathname.startsWith("/activities/") && location.hash === REPORT_HASH) startReport();
 })();

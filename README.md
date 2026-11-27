@@ -4,8 +4,8 @@ A browser userscript that flags Strava running-segment times no human could run.
 compares each leaderboard time, grade-adjusted, with the world-record pace for the official distances on either
 side of the segment's length.
 
-It reads only the page you're viewing. It never clicks, submits or reports anything. When a time looks wrong it
-links to the activity, and you decide whether to use Strava's own **Flag**.
+It reads only the page you're viewing, and it never submits anything. For an impossible time it opens Strava's
+own **Report Activity** box with the reasons chosen, and you decide whether to click **Submit**.
 
 ## Why
 
@@ -15,7 +15,7 @@ left running in a car, and Strava left the time up. How Strava doesn't flag thes
 
 segment-check shows you those marks the moment you open a segment. Each time gets a label: red **Impossible**
 when it beats grade-adjusted world-record pace, amber **Review** when it's close, green **OK** otherwise. Next to
-each suspicious time is a link to the activity, so you can take matters into your own hands and flag it.
+each impossible time is a **Report** link, so you can take matters into your own hands and report it.
 
 ## What it does
 
@@ -24,7 +24,13 @@ When you open a running segment on strava.com, the script:
 - **Labels every time** on the page: the CR, KOM and QOM in the sidebar, and each row of the leaderboard.
 - **Explains each label** when you hover over it. It shows the time's raw and grade-adjusted speed, and the
   world records on either side of the segment's length that it was checked against.
-- **Links to the activity** next to every Impossible or Review time, so you can open it and judge for yourself.
+- **Reports an impossible time in two clicks.** **Report** next to an Impossible time opens the activity in a
+  new tab. It opens Strava's **Report Activity** box and chooses **Questionable activity data → Bad GPS data**,
+  then stops at Strava's review screen. You check it and click **Submit**.
+- **Reports every impossible time on the page.** **Report all Impossible** at the bottom right opens one tab per
+  activity, each stopped at the review screen. An activity that holds the CR, the KOM and a leaderboard row gets
+  one tab.
+- **Links to the activity** next to every Review time, so you can open it and judge for yourself.
 - **Keeps a log** of every segment you've opened and its verdicts. Download it as a CSV with the button at the
   bottom right of the page.
 
@@ -113,6 +119,8 @@ npm run build   # writes userscript/segment-check.user.js
 | `src/verdict.js` | Bracket lookup and the verdict, with no browser code |
 | `src/page.js` | Reads a strava.com segment page from the data it embeds (`__NEXT_DATA__`), so it works in any display language or units |
 | `src/badge.js`, `src/main.js` | The in-page badges, the log and the CSV download |
+| `src/report.js` | Opens Strava's report box on an activity page and chooses the reasons, without submitting |
+| `test/fixtures/report/` | Strava's report box at each step, saved from a live page |
 | `test/fixtures/` | Saved Strava segment pages the parser is tested against |
 | `scripts/sanitise-fixture.mjs` | Removes names, your athlete id and session tokens from a saved page |
 

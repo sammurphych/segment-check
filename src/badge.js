@@ -1,5 +1,6 @@
 import { VERDICT } from './verdict.js';
 import { formatDuration } from './duration.js';
+import { reportUrl } from './report.js';
 
 const STYLE = {
   [VERDICT.IMPOSSIBLE]: { text: 'Impossible', background: '#c62828' },
@@ -21,6 +22,21 @@ export function tooltip(segment, result) {
   return lines.join('\n');
 }
 
+// Impossible times link to the activity with its report box opened; Review times link to the
+// activity alone, so a person judges them first.
+function activityLink(doc, effort, verdict) {
+  if (verdict === VERDICT.OK || !effort.activityUrl) return null;
+  const impossible = verdict === VERDICT.IMPOSSIBLE;
+  const link = doc.createElement('a');
+  link.href = impossible ? reportUrl(effort.activityUrl) : effort.activityUrl;
+  link.target = '_blank';
+  link.rel = 'noopener';
+  link.textContent = impossible ? 'Report' : 'Check this activity';
+  link.title = impossible ? 'Opens the activity with Strava\'s report box filled in. You click Submit.' : '';
+  link.style.cssText = 'margin-left:6px;font-size:11px;';
+  return link;
+}
+
 export function makeBadge(doc, segment, effort, result) {
   const { text, background } = STYLE[result.verdict];
   const wrapper = doc.createElement('span');
@@ -33,14 +49,7 @@ export function makeBadge(doc, segment, effort, result) {
   badge.style.cssText = `background:${background};color:#fff;border-radius:3px;padding:1px 5px;font-size:11px;font-weight:600;cursor:help;`;
   wrapper.append(badge);
 
-  if (result.verdict !== VERDICT.OK && effort.activityUrl) {
-    const link = doc.createElement('a');
-    link.href = effort.activityUrl;
-    link.target = '_blank';
-    link.rel = 'noopener';
-    link.textContent = 'Check this activity';
-    link.style.cssText = 'margin-left:6px;font-size:11px;';
-    wrapper.append(link);
-  }
+  const link = activityLink(doc, effort, result.verdict);
+  if (link) wrapper.append(link);
   return wrapper;
 }
