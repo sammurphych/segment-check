@@ -7,6 +7,16 @@ side of the segment's length.
 It reads only the page you're viewing. It never clicks, submits or reports anything. When a time looks wrong it
 links to the activity, and you decide whether to use Strava's own **Flag**.
 
+## Why
+
+You run a segment well and think you've taken the KOM. Then you look at the leaderboard and find a completely
+ridiculous mark sitting at the top: a 150 m climb in 8 seconds, which is 67 km/h uphill. Somebody left their
+watch running in the car, and Strava left the time up. How Strava doesn't flag these automatically, I don't know.
+
+segment-check shows you those marks the moment you open a segment. Each time gets a label: red **Impossible**
+when it beats grade-adjusted world-record pace, amber **Review** when it's close, green **OK** otherwise. Next to
+each suspicious time is a link to the activity, so you can take matters into your own hands and flag it.
+
 ## Install
 
 1. Install [Violentmonkey](https://violentmonkey.github.io/) or Tampermonkey.
