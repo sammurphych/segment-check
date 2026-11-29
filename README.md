@@ -10,8 +10,7 @@ own **Report Activity** box with the reasons chosen, and you decide whether to c
 ## Why
 
 You run a segment well and think you've taken the KOM. Then you look at the leaderboard and find an absolutely
-outrageous mark sitting at the top: a 150 m climb in 8 seconds, which is 67 km/h uphill. It was probably a watch
-left running in a car, and Strava left the time up. How Strava doesn't flag these automatically, I don't know.
+outrageous mark sitting at the top: a 150 m climb in 8 seconds (67 km/h uphill by the way). Bad GPS data? Wrong activity type? Malicious or not, Strava leaves the time up. How these are not flag automatically, I don't know.
 
 segment-check shows you those marks the moment you open a segment. Each time gets a label on a scale, from red
 **Impossible** to green **OK**, by how close it comes to grade-adjusted world-record pace. Next to every
