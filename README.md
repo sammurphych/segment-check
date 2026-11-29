@@ -198,10 +198,3 @@ npm run build   # writes userscript/segment-check.user.js
 | `test/fixtures/` | Saved Strava segment pages the parser is tested against |
 | `test/fixtures/report/` | Strava's report box at each step, saved from a live page |
 | `scripts/sanitise-fixture.mjs` | Removes names, your athlete id and session tokens from a saved page |
-
-### Adding a fixture
-
-1. Open the segment on strava.com, signed in, and wait for the leaderboard to load.
-2. In the browser console, run `copy(document.documentElement.outerHTML)`.
-3. `LANG=en_US.UTF-8 pbpaste > test/fixtures/<name>.html`
-4. `node scripts/sanitise-fixture.mjs test/fixtures/<name>.html` before committing it.
