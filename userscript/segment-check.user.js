@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Segment check
 // @namespace    https://github.com/sammurphych/segment-check
-// @version      0.3.1
+// @version      0.3.2
 // @description  Flags Strava segment times faster than grade-adjusted world-record pace
 // @match        https://www.strava.com/segments/*
 // @match        https://www.strava.com/activities/*
@@ -287,6 +287,7 @@
     "athlete",
     "time_s",
     "flat_speed_mps",
+    "percent_of_record",
     "verdict",
     "activity_url"
   ];
@@ -301,6 +302,7 @@
       athlete: effort.athlete ?? "",
       time_s: effort.timeS,
       flat_speed_mps: result.flatSpeed.toFixed(3),
+      percent_of_record: result.percentOfRecord.toFixed(1),
       verdict: result.verdict,
       activity_url: effort.activityUrl ?? ""
     }));

@@ -1,6 +1,6 @@
 {
   "name": "segment-check",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "private": true,
   "description": "Userscript that flags Strava segment times faster than grade-adjusted world-record pace",
   "type": "module",

@@ -1,10 +1,10 @@
 # segment-check
 
-A browser userscript that flags Strava running-segment times no human could run. On a segment page you open, it
-compares each leaderboard time, grade-adjusted, with the world-record pace for the official distances on either
-side of the segment's length.
+A browser userscript that flags suspicious Strava running-segment times. On a segment page you open, it
+grade-adjusts each time and rates it as a percentage of world-record pace for the segment's length. Each time
+gets a label on a scale from **OK** through **National class** and **World class** to **Impossible**.
 
-It reads only the page you're viewing, and it never submits anything. For an impossible time it opens Strava's
+It reads only the page you're viewing, and it never submits anything. For a suspicious time it opens Strava's
 own **Report Activity** box with the reasons chosen, and you decide whether to click **Submit**.
 
 ## Why
@@ -98,15 +98,21 @@ For a segment of length `L` and time `t`:
    averages a speed over 20 km has covered some 10-mile stretch of it at least that fast. So the 10-mile pace
    is raised to the 20 km pace, and the hover text says so. The same applies to the men's 30 km and the
    women's 2 miles and 10 miles.
-3. **Give the verdict.**
-   - **Impossible:** `v_flat` is faster than the world-record speed at `below`.
-   - **World class:** `v_flat` is at least 90% of world-record pace at `L`.
-   - **National class:** `v_flat` is at least 80% of world-record pace at `L`.
+3. **Work out the percentage:** `v_flat` ÷ world-record pace at `L` × 100.
+4. **Give the label.**
+   - **Impossible:** `v_flat` is faster than the world-record pace at `below`. Under 200 m the line is 12.5 m/s
+     instead (see below).
+   - **World class:** 90% or more.
+   - **National class:** 80% to 90%.
    - **OK:** under 80%.
 
+For example, a flat 180 m in 22 s is 8.18 m/s. World-record pace at 180 m, between Bolt's 150 m and 200 m, is
+10.43 m/s, so the time is 78%: **OK**. The same time up a 5% climb adjusts to 10.65 m/s, which is 102%: **World
+class**, not Impossible, because it is under 12.5 m/s.
+
 KOM times are checked against men's records and QOM times against women's. The CR and the leaderboard rows
-don't say the athlete's sex, so they are checked against men's records, and only times impossible for anyone
-are flagged.
+don't say the athlete's sex, so they are checked against men's records. A woman's time there scores a lower
+percentage than it would against women's records, so the scale errs towards not flagging her.
 
 ### Flying starts on short segments
 
@@ -124,7 +130,8 @@ a national class time on a short climb.
 
 ## Reporting
 
-**Report** opens the activity and walks Strava's **Report Activity** box for you:
+Every label above OK has a **Report** link. It opens the activity in a new tab and walks Strava's **Report
+Activity** box for you:
 
 1. It clicks **Report Activity** in the activity's **…** menu.
 2. It chooses **Questionable activity data**.
@@ -134,7 +141,8 @@ a national class time on a short climb.
 <img src="docs/screenshots/report-review.png" alt="Strava's Review before submitting screen with Questionable activity data and Bad GPS data chosen, and a green segment-check note at the top saying to check the reasons and click Submit" width="520">
 
 **Report all Impossible**, at the bottom right of a segment page, does the same for every impossible time at
-once, one tab per activity:
+once, one tab per activity. It leaves out world class and national class times, because a real fast runner can
+set them. Look at those activities first, and report them one at a time.
 
 <img src="docs/screenshots/report-all.png" alt="The Report all Impossible (1) button" width="260">
 
@@ -152,14 +160,17 @@ steps to follow by hand. Reloading the tab doesn't open the box again.
 - It checks only the pages you open. Open a segment again to re-check it.
 - It reads the leaderboard the page loaded with. After changing a leaderboard filter or page, reload to check
   the new rows.
-- GPS errors, a wrong activity type (a ride logged as a run) and a mis-drawn segment all look like impossible
-  times. The label tells you where to look; it doesn't prove anything. Look at the activity before you submit
-  a report.
+- It can't tell a cheat from a fast runner. GPS errors, a ride logged as a run, a mis-drawn segment and a
+  genuinely quick local all push a time up the scale. The label tells you where to look; it doesn't prove
+  anything. Look at the activity before you submit a report, especially for world class and national class
+  times.
 
 ## The log
 
-Each segment you open is logged in userscript storage: every checked time with its verdict. The **Download
-segment-check CSV** button at the bottom right of a segment page saves the whole log.
+Each segment you open is logged in userscript storage. Every checked time is saved with its grade-adjusted
+speed, its percentage of world-record pace, its label and a link to the activity. The **Download segment-check
+CSV** button at the bottom right of a segment page saves the whole log. Opening a segment again replaces its
+entries with the new check.
 
 ## Updating a record
 
@@ -178,9 +189,11 @@ npm run build   # writes userscript/segment-check.user.js
 | Path | What it is |
 |---|---|
 | `src/gap.js` | Minetti cost and the flat-equivalent speed |
-| `src/verdict.js` | Bracket lookup and the verdict, with no browser code |
+| `src/verdict.js` | Record pace at any distance, the percentage and the scale, with no browser code |
 | `src/page.js` | Reads a strava.com segment page from the data it embeds (`__NEXT_DATA__`), so it works in any display language or units |
-| `src/badge.js`, `src/main.js` | The in-page badges, the log and the CSV download |
+| `src/badge.js` | The labels, the hover text and the Report links |
+| `src/main.js` | Puts the labels on the page, and adds the log, the CSV download and Report all |
+| `src/log.js` | The log and its CSV |
 | `src/report.js` | Opens Strava's report box on an activity page and chooses the reasons, without submitting |
 | `test/fixtures/` | Saved Strava segment pages the parser is tested against |
 | `test/fixtures/report/` | Strava's report box at each step, saved from a live page |

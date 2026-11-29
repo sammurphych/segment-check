@@ -3,7 +3,7 @@ export const LOG_KEY = 'segment-check-log';
 
 export const LOG_COLUMNS = [
   'checked_at', 'segment_id', 'segment_name', 'distance_m', 'grade', 'label', 'athlete',
-  'time_s', 'flat_speed_mps', 'verdict', 'activity_url',
+  'time_s', 'flat_speed_mps', 'percent_of_record', 'verdict', 'activity_url',
 ];
 
 export function logEntries(segment, results, checkedAt) {
@@ -17,6 +17,7 @@ export function logEntries(segment, results, checkedAt) {
     athlete: effort.athlete ?? '',
     time_s: effort.timeS,
     flat_speed_mps: result.flatSpeed.toFixed(3),
+    percent_of_record: result.percentOfRecord.toFixed(1),
     verdict: result.verdict,
     activity_url: effort.activityUrl ?? '',
   }));
