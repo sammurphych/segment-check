@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Segment check
 // @namespace    https://github.com/sammurphych/segment-check
-// @version      0.3.0
+// @version      0.3.1
 // @description  Flags Strava segment times faster than grade-adjusted world-record pace
 // @match        https://www.strava.com/segments/*
 // @match        https://www.strava.com/activities/*
@@ -63,7 +63,18 @@
     { verdict: VERDICT.WORLD_CLASS, minPercent: 90 },
     { verdict: VERDICT.NATIONAL_CLASS, minPercent: 80 }
   ];
-  var recordSpeed = (record2) => record2.distance_m / record2.time_s;
+  var recordSpeed = (record2) => record2.speed_mps;
+  function withRecordPace(table) {
+    const sorted = [...table].sort((a, b) => a.distance_m - b.distance_m);
+    let fastest = null;
+    for (let i = sorted.length - 1; i >= 0; i--) {
+      const record2 = sorted[i];
+      const ownSpeed = record2.distance_m / record2.time_s;
+      if (!fastest || ownSpeed > fastest.speed) fastest = { speed: ownSpeed, record: record2 };
+      sorted[i] = { ...record2, speed_mps: fastest.speed, paced_by: fastest.record };
+    }
+    return sorted;
+  }
   function brackets(records2, distanceM) {
     const sorted = [...records2].sort((a, b) => a.distance_m - b.distance_m);
     const below = sorted.filter((r) => r.distance_m <= distanceM).at(-1) ?? sorted[0];
@@ -78,7 +89,7 @@
     return belowSpeed * (distanceM / below.distance_m) ** exponent;
   }
   function checkTime({ records: records2, sex, distanceM, timeS, grade = 0, profile = null }) {
-    const table = records2.filter((r) => r.sex === (sex === "women" ? "women" : "men"));
+    const table = withRecordPace(records2.filter((r) => r.sex === (sex === "women" ? "women" : "men")));
     const rawSpeed = distanceM / timeS;
     const factor = costFactor({ grade, profile });
     const flatSpeed = rawSpeed * factor;
@@ -208,11 +219,25 @@
     [VERDICT.OK]: { text: "OK", background: "#2e7d32" }
   };
   var pace = (speed) => `${speed.toFixed(2)} m/s`;
-  var record = (r) => `${r.distance_m} m in ${formatDuration(r.time_s)} (${r.holder})`;
+  var DISTANCE_NAMES = {
+    1609.344: "mile",
+    3218.688: "2 miles",
+    16093.44: "10 miles",
+    21097.5: "half marathon",
+    42195: "marathon"
+  };
+  var distanceName = (m) => DISTANCE_NAMES[m] ?? (m <= 5e3 ? `${m} m` : `${m / 1e3} km`);
+  var record = (r) => {
+    const own = `${distanceName(r.distance_m)} in ${formatDuration(r.time_s)} (${r.holder})`;
+    const pacer = r.paced_by;
+    return pacer && pacer.distance_m !== r.distance_m ? `${own}, raised to the faster ${distanceName(pacer.distance_m)} pace` : own;
+  };
   function recordLine({ below, above }) {
     if (!above) return `Record: ${record(below)}, the longest record`;
     if (above.distance_m === below.distance_m) return `Record: ${record(below)}`;
-    return `Between records: ${record(below)} and ${record(above)}`;
+    return `Between records:
+  ${record(below)}
+  ${record(above)}`;
   }
   function tooltip(segment, result) {
     const course = segment.profile ? "Elevation profile" : `Avg grade ${(segment.grade * 100).toFixed(1)}%`;

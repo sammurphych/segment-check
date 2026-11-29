@@ -84,6 +84,12 @@ For a segment of length `L` and time `t`:
    ≥ `L`. Record speed is interpolated between them on log speed against log distance, which is how record speed
    falls off with distance. When `L` is itself a record distance, `below` and `above` are the same record and
    its speed is used. Under 100 m, the 100 m record is used, and beyond the marathon, the marathon record.
+
+   No distance's record pace is taken as slower than a longer record's. Records at rarely raced distances
+   are soft: the men's 10-mile record averages 6.09 m/s, while Kiplimo's 20 km averages 6.21 m/s. Anyone who
+   averages a speed over 20 km has covered some 10-mile stretch of it at least that fast. So the 10-mile pace
+   is raised to the 20 km pace, and the hover text says so. The same applies to the men's 30 km and the
+   women's 2 miles and 10 miles.
 3. **Give the verdict.**
    - **Impossible:** `v_flat` is faster than the world-record speed at `below`.
    - **World class:** `v_flat` is at least 90% of world-record pace at `L`.

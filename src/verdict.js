@@ -18,7 +18,23 @@ export const SCALE = [
   { verdict: VERDICT.NATIONAL_CLASS, minPercent: 80 },
 ];
 
-const recordSpeed = (record) => record.distance_m / record.time_s;
+const recordSpeed = (record) => record.speed_mps;
+
+// Adds each record's pace, `speed_mps`. Some records at rarely raced distances (10 miles, 30 km) are
+// slower than longer ones, and a runner who averages a speed over the longer distance covered some
+// stretch of the shorter one at least that fast. So each pace is the fastest of its own record and
+// every longer one, and `paced_by` is the record that sets it.
+export function withRecordPace(table) {
+  const sorted = [...table].sort((a, b) => a.distance_m - b.distance_m);
+  let fastest = null;
+  for (let i = sorted.length - 1; i >= 0; i--) {
+    const record = sorted[i];
+    const ownSpeed = record.distance_m / record.time_s;
+    if (!fastest || ownSpeed > fastest.speed) fastest = { speed: ownSpeed, record };
+    sorted[i] = { ...record, speed_mps: fastest.speed, paced_by: fastest.record };
+  }
+  return sorted;
+}
 
 // The longest record distance ≤ L and the shortest ≥ L. Below the shortest record, `below` is the
 // shortest record; beyond the longest, `above` is null.
@@ -42,7 +58,7 @@ export function recordSpeedAt({ below, above }, distanceM) {
 // sex is 'men' or 'women'; anything else is checked against men's records. `profile` is the
 // segment's elevation profile, used in place of `grade` when present.
 export function checkTime({ records, sex, distanceM, timeS, grade = 0, profile = null }) {
-  const table = records.filter((r) => r.sex === (sex === 'women' ? 'women' : 'men'));
+  const table = withRecordPace(records.filter((r) => r.sex === (sex === 'women' ? 'women' : 'men')));
   const rawSpeed = distanceM / timeS;
   const factor = costFactor({ grade, profile });
   const flatSpeed = rawSpeed * factor;

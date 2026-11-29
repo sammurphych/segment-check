@@ -10,12 +10,28 @@ const STYLE = {
 };
 
 const pace = (speed) => `${speed.toFixed(2)} m/s`;
-const record = (r) => `${r.distance_m} m in ${formatDuration(r.time_s)} (${r.holder})`;
+const DISTANCE_NAMES = {
+  1609.344: 'mile',
+  3218.688: '2 miles',
+  16093.44: '10 miles',
+  21097.5: 'half marathon',
+  42195: 'marathon',
+};
+
+const distanceName = (m) => DISTANCE_NAMES[m] ?? (m <= 5000 ? `${m} m` : `${m / 1000} km`);
+
+const record = (r) => {
+  const own = `${distanceName(r.distance_m)} in ${formatDuration(r.time_s)} (${r.holder})`;
+  const pacer = r.paced_by;
+  return pacer && pacer.distance_m !== r.distance_m
+    ? `${own}, raised to the faster ${distanceName(pacer.distance_m)} pace`
+    : own;
+};
 
 function recordLine({ below, above }) {
   if (!above) return `Record: ${record(below)}, the longest record`;
   if (above.distance_m === below.distance_m) return `Record: ${record(below)}`;
-  return `Between records: ${record(below)} and ${record(above)}`;
+  return `Between records:\n  ${record(below)}\n  ${record(above)}`;
 }
 
 export function tooltip(segment, result) {

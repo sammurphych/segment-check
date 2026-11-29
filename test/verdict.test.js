@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { parseRecords } from '../src/records.js';
-import { brackets, checkTime, recordSpeedAt, VERDICT } from '../src/verdict.js';
+import { brackets, checkTime, recordSpeedAt, VERDICT, withRecordPace } from '../src/verdict.js';
 
 const records = parseRecords(
   readFileSync(new URL('../data/world_records.csv', import.meta.url), 'utf8'),
@@ -50,7 +50,7 @@ test('the scale bands: 90%+ world class, 80%+ national class, below that OK', ()
 });
 
 test('record pace is the record at a record distance and between its neighbours elsewhere', () => {
-  const men = records.filter((r) => r.sex === 'men');
+  const men = withRecordPace(records.filter((r) => r.sex === 'men'));
   const at = (distanceM) => recordSpeedAt(brackets(men, distanceM), distanceM);
   assert.equal(at(1000), 1000 / 131.83);
   assert.ok(at(1100) < at(1000) && at(1100) > at(1500));
@@ -112,4 +112,24 @@ test('a real 8 s KOM on a 150 m climb is impossible, and the 19-21 s times are o
     20: VERDICT.WORLD_CLASS,
     21: VERDICT.NATIONAL_CLASS,
   });
+});
+
+test('no record pace is slower than a longer record', () => {
+  for (const sex of ['men', 'women']) {
+    const paced = withRecordPace(records.filter((r) => r.sex === sex));
+    for (let i = 1; i < paced.length; i++) assert.ok(paced[i].speed_mps <= paced[i - 1].speed_mps);
+  }
+});
+
+test('a soft 10-mile record takes the faster 20 km pace', () => {
+  const men = withRecordPace(records.filter((r) => r.sex === 'men'));
+  const tenMiles = men.find((r) => r.distance_m === 16093.44);
+  assert.equal(tenMiles.paced_by.distance_m, 20000);
+  assert.equal(tenMiles.speed_mps, 20000 / 3222);
+});
+
+test('an 18 km segment at the men\'s 20 km record pace is not impossible', () => {
+  const result = check({ distanceM: 18000, timeS: 18000 / (20000 / 3222) });
+  assert.notEqual(result.verdict, VERDICT.IMPOSSIBLE);
+  assert.equal(result.verdict, VERDICT.WORLD_CLASS);
 });
