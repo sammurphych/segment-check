@@ -17,6 +17,12 @@ segment-check shows you those marks the moment you open a segment. Each time get
 **Impossible** to green **OK**, by how close it comes to grade-adjusted world-record pace. Next to every
 suspicious time is a **Report** link, so you can take matters into your own hands and report it.
 
+Here it is on a 150 m climb at 4.9%:
+
+<img src="docs/screenshots/segment.png" alt="The Short climb to cafe segment on Strava: 0.15 km at 4.9% average grade" width="640">
+
+<img src="docs/screenshots/leaderboard.png" alt="The segment's leaderboard with labels: an 8 second time marked Impossible, 19 and 20 second times marked World class at 98% and 93%, and 21 second times marked National class at 89%, each with a Report link" width="640">
+
 ## What it does
 
 When you open a running segment on strava.com, the script:
@@ -35,6 +41,8 @@ When you open a running segment on strava.com, the script:
   results, 90% is world class and 80% national class. Times like that are rare on a local segment.
 - **Explains each label** when you hover over it. It shows the time's raw and grade-adjusted speed, its
   percentage of world-record pace, and the records it was checked against.
+
+  <img src="docs/screenshots/hover.png" alt="Hover text on an Impossible label: 18.75 m/s raw, 24.40 m/s flat-equivalent, 233% of world-record pace, checked against Usain Bolt's 150 m in 14.35 seconds" width="420">
 - **Reports a suspicious time in two clicks.** **Report** next to any label above OK opens the activity in a new
   tab. It opens Strava's **Report Activity** box and chooses **Questionable activity data → Bad GPS data**, then
   stops at Strava's review screen. You check it and click **Submit**.
@@ -122,6 +130,13 @@ a national class time on a short climb.
 2. It chooses **Questionable activity data**.
 3. It chooses **Bad GPS data**.
 4. It stops on **Review before submitting**, with a green note at the top of the page.
+
+<img src="docs/screenshots/report-review.png" alt="Strava's Review before submitting screen with Questionable activity data and Bad GPS data chosen, and a green segment-check note at the top saying to check the reasons and click Submit" width="520">
+
+**Report all Impossible**, at the bottom right of a segment page, does the same for every impossible time at
+once, one tab per activity:
+
+<img src="docs/screenshots/report-all.png" alt="The Report all Impossible (1) button" width="260">
 
 You click **Submit**. The script never submits a report itself. Strava's terms don't allow automated actions on
 the site, and a report you've read and sent yourself is the one Strava should act on. For the same reason there
