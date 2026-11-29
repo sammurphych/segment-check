@@ -13,24 +13,35 @@ You run a segment well and think you've taken the KOM. Then you look at the lead
 ridiculous mark sitting at the top: a 150 m climb in 8 seconds, which is 67 km/h uphill. It was probably a watch
 left running in a car, and Strava left the time up. How Strava doesn't flag these automatically, I don't know.
 
-segment-check shows you those marks the moment you open a segment. Each time gets a label: red **Impossible**
-when it beats grade-adjusted world-record pace, amber **Review** when it's close, green **OK** otherwise. Next to
-each impossible time is a **Report** link, so you can take matters into your own hands and report it.
+segment-check shows you those marks the moment you open a segment. Each time gets a label on a scale, from red
+**Impossible** to green **OK**, by how close it comes to grade-adjusted world-record pace. Next to every
+suspicious time is a **Report** link, so you can take matters into your own hands and report it.
 
 ## What it does
 
 When you open a running segment on strava.com, the script:
 
-- **Labels every time** on the page: the CR, KOM and QOM in the sidebar, and each row of the leaderboard.
-- **Explains each label** when you hover over it. It shows the time's raw and grade-adjusted speed, and the
-  world records on either side of the segment's length that it was checked against.
-- **Reports an impossible time in two clicks.** **Report** next to an Impossible time opens the activity in a
-  new tab. It opens Strava's **Report Activity** box and chooses **Questionable activity data → Bad GPS data**,
-  then stops at Strava's review screen. You check it and click **Submit**.
+- **Labels every time** on the page, the CR, KOM and QOM in the sidebar and each row of the leaderboard, on
+  this scale:
+
+  | Label | Grade-adjusted speed |
+  |---|---|
+  | 🟥 **Impossible** | Faster than the world record |
+  | 🟧 **World class** | 90% of world-record pace or faster |
+  | 🟨 **National class** | 80–90% of world-record pace |
+  | 🟩 **OK** | Under 80% of world-record pace |
+
+  The labels show the percentage, for example **World class 98%**. The bands are age-grading's: in race
+  results, 90% is world class and 80% national class. Times like that are rare on a local segment.
+- **Explains each label** when you hover over it. It shows the time's raw and grade-adjusted speed, its
+  percentage of world-record pace, and the records it was checked against.
+- **Reports a suspicious time in two clicks.** **Report** next to any label above OK opens the activity in a new
+  tab. It opens Strava's **Report Activity** box and chooses **Questionable activity data → Bad GPS data**, then
+  stops at Strava's review screen. You check it and click **Submit**.
 - **Reports every impossible time on the page.** **Report all Impossible** at the bottom right opens one tab per
   activity, each stopped at the review screen. An activity that holds the CR, the KOM and a leaderboard row gets
-  one tab.
-- **Links to the activity** next to every Review time, so you can open it and judge for yourself.
+  one tab. World class and national class times aren't included, because a real fast runner can set them.
+  Report those one at a time, after looking at the activity.
 - **Keeps a log** of every segment you've opened and its verdicts. Download it as a CSV with the button at the
   bottom right of the page.
 
@@ -51,7 +62,8 @@ You need a desktop browser: Chrome, Edge, Firefox or Safari. It takes about two 
    the top right. Recent versions of Chrome won't run userscripts without it.
 4. **Try it.** Sign in to strava.com and open a running segment, for example
    [Short climb to cafe](https://www.strava.com/segments/5788776), which has an 8 second KOM. Reload the page, and
-   you should see red, amber and green labels next to the times.
+   you should see coloured labels next to the times: red for the 8 second KOM, and orange and yellow for the
+   others.
 5. **Try a report.** Click **Report** next to the 8 second KOM. A new tab opens on Strava's review screen with
    a green note at the top. Click **Submit** if you agree, or close the tab.
 
@@ -68,12 +80,15 @@ For a segment of length `L` and time `t`:
    model is valid. Downhill `C(g) < C(0)`, so a fast downhill time adjusts to a slower flat speed. The cost is
    summed slice by slice along the segment's elevation profile, which the page includes, so a segment that
    climbs and then drops costs more than its net slope suggests. Without a profile it uses the average grade.
-2. **Pick the brackets.** `below` is the longest record distance ≤ `L`, and `above` is the shortest ≥ `L`. Under
-   100 m, `below` is 100 m. Beyond the marathon there's no `above`.
+2. **Find world-record pace at `L`.** `below` is the longest record distance ≤ `L`, and `above` is the shortest
+   ≥ `L`. Record speed is interpolated between them on log speed against log distance, which is how record speed
+   falls off with distance. When `L` is itself a record distance, `below` and `above` are the same record and
+   its speed is used. Under 100 m, the 100 m record is used, and beyond the marathon, the marathon record.
 3. **Give the verdict.**
    - **Impossible:** `v_flat` is faster than the world-record speed at `below`.
-   - **Review:** `v_flat` is faster than the world-record speed at `above`.
-   - **OK:** neither.
+   - **World class:** `v_flat` is at least 90% of world-record pace at `L`.
+   - **National class:** `v_flat` is at least 80% of world-record pace at `L`.
+   - **OK:** under 80%.
 
 KOM times are checked against men's records and QOM times against women's. The CR and the leaderboard rows
 don't say the athlete's sex, so they are checked against men's records, and only times impossible for anyone
@@ -84,7 +99,14 @@ are flagged.
 A segment is timed from a moving start, but the 100 m record starts from blocks, so a real sprinter can beat
 100 m record *average* pace over 150 m. Under 200 m, **Impossible** means faster than 12.5 m/s, just above the
 fastest speed ever measured (Bolt's 12.42 m/s split in Berlin, 2009). Beating record pace there is only
-**Review**.
+**World class**.
+
+### Short steep climbs
+
+On short uphill segments the scale runs hot. Minetti's model measures the energy cost of steady running, and an
+all-out sprint up a short climb loses less speed than the model allows for. On a 150 m climb at 5%, a 21 second
+time comes out at 89% of world-record pace, though it is 68% on the flat. Look at the activity before you report
+a national class time on a short climb.
 
 ## Reporting
 

@@ -1,10 +1,22 @@
 import { costFactor } from './gap.js';
 
-export const VERDICT = { IMPOSSIBLE: 'impossible', REVIEW: 'review', OK: 'ok' };
+export const VERDICT = {
+  IMPOSSIBLE: 'impossible',
+  WORLD_CLASS: 'world_class',
+  NATIONAL_CLASS: 'national_class',
+  OK: 'ok',
+};
 
 // Fastest speed ever measured in a race is Bolt's 12.42 m/s split (Berlin 2009).
 export const FLYING_START_MAX_SPEED_MPS = 12.5;
 export const FLYING_START_DISTANCE_M = 200;
+
+// Age-grading bands, as a percentage of world-record pace. Times this close to record pace are rare
+// on a local segment, so they are worth a look.
+export const SCALE = [
+  { verdict: VERDICT.WORLD_CLASS, minPercent: 90 },
+  { verdict: VERDICT.NATIONAL_CLASS, minPercent: 80 },
+];
 
 const recordSpeed = (record) => record.distance_m / record.time_s;
 
@@ -17,6 +29,16 @@ export function brackets(records, distanceM) {
   return { below, above };
 }
 
+// World-record speed at distance L, interpolated on log speed against log distance between the
+// brackets, the way record speed falls off with distance. Outside the table it is the nearest record.
+export function recordSpeedAt({ below, above }, distanceM) {
+  const belowSpeed = recordSpeed(below);
+  if (!above || above.distance_m === below.distance_m || distanceM <= below.distance_m) return belowSpeed;
+  const aboveSpeed = recordSpeed(above);
+  const exponent = Math.log(aboveSpeed / belowSpeed) / Math.log(above.distance_m / below.distance_m);
+  return belowSpeed * (distanceM / below.distance_m) ** exponent;
+}
+
 // sex is 'men' or 'women'; anything else is checked against men's records. `profile` is the
 // segment's elevation profile, used in place of `grade` when present.
 export function checkTime({ records, sex, distanceM, timeS, grade = 0, profile = null }) {
@@ -24,22 +46,22 @@ export function checkTime({ records, sex, distanceM, timeS, grade = 0, profile =
   const rawSpeed = distanceM / timeS;
   const factor = costFactor({ grade, profile });
   const flatSpeed = rawSpeed * factor;
-  const { below, above } = brackets(table, distanceM);
-  const belowSpeed = recordSpeed(below);
-  const aboveSpeed = above ? recordSpeed(above) : null;
-  const reviewSpeed = aboveSpeed === null ? belowSpeed : Math.min(belowSpeed, aboveSpeed);
+  const bracket = brackets(table, distanceM);
+  const recordSpeedHere = recordSpeedAt(bracket, distanceM);
 
   // Segments start at full speed while records start from blocks, so short segments are judged
   // against the fastest speed a human has reached rather than record average pace.
   const impossibleSpeed =
-    distanceM < FLYING_START_DISTANCE_M ? FLYING_START_MAX_SPEED_MPS : belowSpeed;
+    distanceM < FLYING_START_DISTANCE_M ? FLYING_START_MAX_SPEED_MPS : recordSpeed(bracket.below);
 
-  let verdict = VERDICT.OK;
-  if (flatSpeed > impossibleSpeed) verdict = VERDICT.IMPOSSIBLE;
-  else if (flatSpeed > reviewSpeed) verdict = VERDICT.REVIEW;
+  const percentOfRecord = (100 * flatSpeed) / recordSpeedHere;
+  const verdict =
+    flatSpeed > impossibleSpeed
+      ? VERDICT.IMPOSSIBLE
+      : (SCALE.find((band) => percentOfRecord >= band.minPercent)?.verdict ?? VERDICT.OK);
 
   return {
-    verdict, rawSpeed, flatSpeed, costFactor: factor, below, above, belowSpeed, aboveSpeed,
-    impossibleSpeed,
+    verdict, rawSpeed, flatSpeed, costFactor: factor, ...bracket, recordSpeed: recordSpeedHere,
+    percentOfRecord, impossibleSpeed,
   };
 }

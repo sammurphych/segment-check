@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { parseRecords } from '../src/records.js';
-import { checkTime, VERDICT } from '../src/verdict.js';
+import { brackets, checkTime, recordSpeedAt, VERDICT } from '../src/verdict.js';
 
 const records = parseRecords(
   readFileSync(new URL('../data/world_records.csv', import.meta.url), 'utf8'),
@@ -17,9 +17,9 @@ test('1000 m flat in 2:10 is impossible', () => {
   assert.equal(check({ distanceM: 1000, timeS: 130 }).verdict, VERDICT.IMPOSSIBLE);
 });
 
-test('1100 m flat in 2:30 is review, between the 1000 m and 1500 m paces', () => {
+test('1100 m flat in 2:30 is world class, between the 1000 m and 1500 m paces', () => {
   const result = check({ distanceM: 1100, timeS: 150 });
-  assert.equal(result.verdict, VERDICT.REVIEW);
+  assert.equal(result.verdict, VERDICT.WORLD_CLASS);
   assert.equal(result.below.distance_m, 1000);
   assert.equal(result.above.distance_m, 1500);
 });
@@ -30,8 +30,31 @@ test('400 m at -8% in 43 s is not impossible after grade adjustment', () => {
   assert.ok(result.flatSpeed < result.rawSpeed);
 });
 
-test('150 m in 13.5 s is review, not impossible, because of the flying start', () => {
-  assert.equal(check({ distanceM: 150, timeS: 13.5 }).verdict, VERDICT.REVIEW);
+test('150 m in 13.5 s is world class, not impossible, because of the flying start', () => {
+  assert.equal(check({ distanceM: 150, timeS: 13.5 }).verdict, VERDICT.WORLD_CLASS);
+});
+
+test('a segment exactly at a record distance still gets the scale', () => {
+  // 400 m is a record distance, so both brackets are the 400 m record.
+  const result = check({ distanceM: 400, timeS: 45 });
+  assert.equal(result.below.distance_m, 400);
+  assert.equal(result.above.distance_m, 400);
+  assert.equal(result.verdict, VERDICT.WORLD_CLASS);
+});
+
+test('the scale bands: 90%+ world class, 80%+ national class, below that OK', () => {
+  // 400 m record pace is 9.30 m/s.
+  assert.equal(check({ distanceM: 400, timeS: 47 }).verdict, VERDICT.WORLD_CLASS);
+  assert.equal(check({ distanceM: 400, timeS: 52 }).verdict, VERDICT.NATIONAL_CLASS);
+  assert.equal(check({ distanceM: 400, timeS: 60 }).verdict, VERDICT.OK);
+});
+
+test('record pace is the record at a record distance and between its neighbours elsewhere', () => {
+  const men = records.filter((r) => r.sex === 'men');
+  const at = (distanceM) => recordSpeedAt(brackets(men, distanceM), distanceM);
+  assert.equal(at(1000), 1000 / 131.83);
+  assert.ok(at(1100) < at(1000) && at(1100) > at(1500));
+  assert.equal(at(50000), 42195 / 7170);
 });
 
 test('a segment under 200 m faster than 12.5 m/s is impossible', () => {
@@ -51,7 +74,7 @@ test('a women\'s QOM is checked against women\'s records', () => {
   const men = checkTime({ records, sex: 'men', distanceM: 800, timeS: 110 });
   assert.equal(women.below.sex, 'women');
   assert.equal(women.verdict, VERDICT.IMPOSSIBLE);
-  assert.equal(men.verdict, VERDICT.OK);
+  assert.notEqual(men.verdict, VERDICT.IMPOSSIBLE);
 });
 
 test('an unknown sex is checked against men\'s records', () => {
@@ -70,7 +93,7 @@ test('a real downhill segment adjusts to a slower flat speed than its raw speed'
   assert.equal(result.verdict, VERDICT.OK);
 });
 
-test('a real 8 s KOM on a 150 m climb is impossible, and the rest of the board is not', async () => {
+test('a real 8 s KOM on a 150 m climb is impossible, and the 19-21 s times are on the scale', async () => {
   const { parseHTML } = await import('linkedom');
   const { parseSegmentPage } = await import('../src/page.js');
   const html = readFileSync(new URL('./fixtures/suspicious-kom.html', import.meta.url), 'utf8');
@@ -82,5 +105,11 @@ test('a real 8 s KOM on a 150 m climb is impossible, and the rest of the board i
   ]);
   const flagged = verdicts.filter(([, , verdict]) => verdict === VERDICT.IMPOSSIBLE);
   assert.deepEqual(flagged.map(([label, timeS]) => [label, timeS]), [['CR', 8], ['KOM', 8], [null, 8]]);
-  assert.ok(verdicts.filter(([, , verdict]) => verdict !== VERDICT.IMPOSSIBLE).every(([, , v]) => v === VERDICT.OK));
+  const byTime = Object.fromEntries(verdicts.filter(([label]) => label === null).map(([, timeS, v]) => [timeS, v]));
+  assert.deepEqual(byTime, {
+    8: VERDICT.IMPOSSIBLE,
+    19: VERDICT.WORLD_CLASS,
+    20: VERDICT.WORLD_CLASS,
+    21: VERDICT.NATIONAL_CLASS,
+  });
 });

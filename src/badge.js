@@ -1,38 +1,44 @@
-import { VERDICT } from './verdict.js';
+import { SCALE, VERDICT } from './verdict.js';
 import { formatDuration } from './duration.js';
 import { reportUrl } from './report.js';
 
 const STYLE = {
   [VERDICT.IMPOSSIBLE]: { text: 'Impossible', background: '#c62828' },
-  [VERDICT.REVIEW]: { text: 'Review', background: '#ef6c00' },
+  [VERDICT.WORLD_CLASS]: { text: 'World class', background: '#e65100' },
+  [VERDICT.NATIONAL_CLASS]: { text: 'National class', background: '#f9a825' },
   [VERDICT.OK]: { text: 'OK', background: '#2e7d32' },
 };
 
 const pace = (speed) => `${speed.toFixed(2)} m/s`;
+const record = (r) => `${r.distance_m} m in ${formatDuration(r.time_s)} (${r.holder})`;
 
-export function tooltip(segment, result) {
-  const lines = [
-    `${segment.profile ? 'Elevation profile' : `Avg grade ${(segment.grade * 100).toFixed(1)}%`}: ${pace(result.rawSpeed)} raw → ${pace(result.flatSpeed)} flat-equivalent`,
-    `Below: ${result.below.distance_m} m WR ${formatDuration(result.below.time_s)} (${pace(result.belowSpeed)}), ${result.below.holder}`,
-    result.above
-      ? `Above: ${result.above.distance_m} m WR ${formatDuration(result.above.time_s)} (${pace(result.aboveSpeed)}), ${result.above.holder}`
-      : 'Above: none (longer than the marathon)',
-    `Impossible above ${pace(result.impossibleSpeed)}`,
-  ];
-  return lines.join('\n');
+function recordLine({ below, above }) {
+  if (!above) return `Record: ${record(below)}, the longest record`;
+  if (above.distance_m === below.distance_m) return `Record: ${record(below)}`;
+  return `Between records: ${record(below)} and ${record(above)}`;
 }
 
-// Impossible times link to the activity with its report box opened; Review times link to the
-// activity alone, so a person judges them first.
-function activityLink(doc, effort, verdict) {
+export function tooltip(segment, result) {
+  const course = segment.profile ? 'Elevation profile' : `Avg grade ${(segment.grade * 100).toFixed(1)}%`;
+  const bands = SCALE.map(({ verdict, minPercent }) => `${STYLE[verdict].text.toLowerCase()} ${minPercent}%+`);
+  return [
+    `${course}: ${pace(result.rawSpeed)} raw → ${pace(result.flatSpeed)} flat-equivalent`,
+    `${Math.round(result.percentOfRecord)}% of world-record pace (${pace(result.recordSpeed)})`,
+    recordLine(result),
+    `Scale: ${[...bands].reverse().join(', ')}, impossible above ${pace(result.impossibleSpeed)}`,
+  ].join('\n');
+}
+
+// Every time on the scale above OK gets a Report link that opens the activity with its report box
+// filled in, so the user can look at it and submit.
+function reportLink(doc, effort, verdict) {
   if (verdict === VERDICT.OK || !effort.activityUrl) return null;
-  const impossible = verdict === VERDICT.IMPOSSIBLE;
   const link = doc.createElement('a');
-  link.href = impossible ? reportUrl(effort.activityUrl) : effort.activityUrl;
+  link.href = reportUrl(effort.activityUrl);
   link.target = '_blank';
   link.rel = 'noopener';
-  link.textContent = impossible ? 'Report' : 'Check this activity';
-  link.title = impossible ? 'Opens the activity with Strava\'s report box filled in. You click Submit.' : '';
+  link.textContent = 'Report';
+  link.title = 'Opens the activity with Strava\'s report box filled in. You click Submit.';
   link.style.cssText = 'margin-left:6px;font-size:11px;';
   return link;
 }
@@ -44,12 +50,12 @@ export function makeBadge(doc, segment, effort, result) {
   wrapper.style.cssText = 'margin-left:6px;white-space:nowrap;';
 
   const badge = doc.createElement('span');
-  badge.textContent = text;
+  badge.textContent = result.verdict === VERDICT.IMPOSSIBLE ? text : `${text} ${Math.round(result.percentOfRecord)}%`;
   badge.title = tooltip(segment, result);
   badge.style.cssText = `background:${background};color:#fff;border-radius:3px;padding:1px 5px;font-size:11px;font-weight:600;cursor:help;`;
   wrapper.append(badge);
 
-  const link = activityLink(doc, effort, result.verdict);
+  const link = reportLink(doc, effort, result.verdict);
   if (link) wrapper.append(link);
   return wrapper;
 }

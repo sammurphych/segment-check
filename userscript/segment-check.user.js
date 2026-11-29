@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Segment check
 // @namespace    https://github.com/sammurphych/segment-check
-// @version      0.2.0
+// @version      0.3.0
 // @description  Flags Strava segment times faster than grade-adjusted world-record pace
 // @match        https://www.strava.com/segments/*
 // @match        https://www.strava.com/activities/*
@@ -51,38 +51,50 @@
   }
 
   // src/verdict.js
-  var VERDICT = { IMPOSSIBLE: "impossible", REVIEW: "review", OK: "ok" };
+  var VERDICT = {
+    IMPOSSIBLE: "impossible",
+    WORLD_CLASS: "world_class",
+    NATIONAL_CLASS: "national_class",
+    OK: "ok"
+  };
   var FLYING_START_MAX_SPEED_MPS = 12.5;
   var FLYING_START_DISTANCE_M = 200;
-  var recordSpeed = (record) => record.distance_m / record.time_s;
+  var SCALE = [
+    { verdict: VERDICT.WORLD_CLASS, minPercent: 90 },
+    { verdict: VERDICT.NATIONAL_CLASS, minPercent: 80 }
+  ];
+  var recordSpeed = (record2) => record2.distance_m / record2.time_s;
   function brackets(records2, distanceM) {
     const sorted = [...records2].sort((a, b) => a.distance_m - b.distance_m);
     const below = sorted.filter((r) => r.distance_m <= distanceM).at(-1) ?? sorted[0];
     const above = sorted.find((r) => r.distance_m >= distanceM) ?? null;
     return { below, above };
   }
+  function recordSpeedAt({ below, above }, distanceM) {
+    const belowSpeed = recordSpeed(below);
+    if (!above || above.distance_m === below.distance_m || distanceM <= below.distance_m) return belowSpeed;
+    const aboveSpeed = recordSpeed(above);
+    const exponent = Math.log(aboveSpeed / belowSpeed) / Math.log(above.distance_m / below.distance_m);
+    return belowSpeed * (distanceM / below.distance_m) ** exponent;
+  }
   function checkTime({ records: records2, sex, distanceM, timeS, grade = 0, profile = null }) {
     const table = records2.filter((r) => r.sex === (sex === "women" ? "women" : "men"));
     const rawSpeed = distanceM / timeS;
     const factor = costFactor({ grade, profile });
     const flatSpeed = rawSpeed * factor;
-    const { below, above } = brackets(table, distanceM);
-    const belowSpeed = recordSpeed(below);
-    const aboveSpeed = above ? recordSpeed(above) : null;
-    const reviewSpeed = aboveSpeed === null ? belowSpeed : Math.min(belowSpeed, aboveSpeed);
-    const impossibleSpeed = distanceM < FLYING_START_DISTANCE_M ? FLYING_START_MAX_SPEED_MPS : belowSpeed;
-    let verdict = VERDICT.OK;
-    if (flatSpeed > impossibleSpeed) verdict = VERDICT.IMPOSSIBLE;
-    else if (flatSpeed > reviewSpeed) verdict = VERDICT.REVIEW;
+    const bracket = brackets(table, distanceM);
+    const recordSpeedHere = recordSpeedAt(bracket, distanceM);
+    const impossibleSpeed = distanceM < FLYING_START_DISTANCE_M ? FLYING_START_MAX_SPEED_MPS : recordSpeed(bracket.below);
+    const percentOfRecord = 100 * flatSpeed / recordSpeedHere;
+    const verdict = flatSpeed > impossibleSpeed ? VERDICT.IMPOSSIBLE : SCALE.find((band) => percentOfRecord >= band.minPercent)?.verdict ?? VERDICT.OK;
     return {
       verdict,
       rawSpeed,
       flatSpeed,
       costFactor: factor,
-      below,
-      above,
-      belowSpeed,
-      aboveSpeed,
+      ...bracket,
+      recordSpeed: recordSpeedHere,
+      percentOfRecord,
       impossibleSpeed
     };
   }
@@ -191,28 +203,35 @@
   // src/badge.js
   var STYLE = {
     [VERDICT.IMPOSSIBLE]: { text: "Impossible", background: "#c62828" },
-    [VERDICT.REVIEW]: { text: "Review", background: "#ef6c00" },
+    [VERDICT.WORLD_CLASS]: { text: "World class", background: "#e65100" },
+    [VERDICT.NATIONAL_CLASS]: { text: "National class", background: "#f9a825" },
     [VERDICT.OK]: { text: "OK", background: "#2e7d32" }
   };
   var pace = (speed) => `${speed.toFixed(2)} m/s`;
-  function tooltip(segment, result) {
-    const lines = [
-      `${segment.profile ? "Elevation profile" : `Avg grade ${(segment.grade * 100).toFixed(1)}%`}: ${pace(result.rawSpeed)} raw \u2192 ${pace(result.flatSpeed)} flat-equivalent`,
-      `Below: ${result.below.distance_m} m WR ${formatDuration(result.below.time_s)} (${pace(result.belowSpeed)}), ${result.below.holder}`,
-      result.above ? `Above: ${result.above.distance_m} m WR ${formatDuration(result.above.time_s)} (${pace(result.aboveSpeed)}), ${result.above.holder}` : "Above: none (longer than the marathon)",
-      `Impossible above ${pace(result.impossibleSpeed)}`
-    ];
-    return lines.join("\n");
+  var record = (r) => `${r.distance_m} m in ${formatDuration(r.time_s)} (${r.holder})`;
+  function recordLine({ below, above }) {
+    if (!above) return `Record: ${record(below)}, the longest record`;
+    if (above.distance_m === below.distance_m) return `Record: ${record(below)}`;
+    return `Between records: ${record(below)} and ${record(above)}`;
   }
-  function activityLink(doc, effort, verdict) {
+  function tooltip(segment, result) {
+    const course = segment.profile ? "Elevation profile" : `Avg grade ${(segment.grade * 100).toFixed(1)}%`;
+    const bands = SCALE.map(({ verdict, minPercent }) => `${STYLE[verdict].text.toLowerCase()} ${minPercent}%+`);
+    return [
+      `${course}: ${pace(result.rawSpeed)} raw \u2192 ${pace(result.flatSpeed)} flat-equivalent`,
+      `${Math.round(result.percentOfRecord)}% of world-record pace (${pace(result.recordSpeed)})`,
+      recordLine(result),
+      `Scale: ${[...bands].reverse().join(", ")}, impossible above ${pace(result.impossibleSpeed)}`
+    ].join("\n");
+  }
+  function reportLink(doc, effort, verdict) {
     if (verdict === VERDICT.OK || !effort.activityUrl) return null;
-    const impossible = verdict === VERDICT.IMPOSSIBLE;
     const link = doc.createElement("a");
-    link.href = impossible ? reportUrl(effort.activityUrl) : effort.activityUrl;
+    link.href = reportUrl(effort.activityUrl);
     link.target = "_blank";
     link.rel = "noopener";
-    link.textContent = impossible ? "Report" : "Check this activity";
-    link.title = impossible ? "Opens the activity with Strava's report box filled in. You click Submit." : "";
+    link.textContent = "Report";
+    link.title = "Opens the activity with Strava's report box filled in. You click Submit.";
     link.style.cssText = "margin-left:6px;font-size:11px;";
     return link;
   }
@@ -222,11 +241,11 @@
     wrapper.className = "segment-check";
     wrapper.style.cssText = "margin-left:6px;white-space:nowrap;";
     const badge = doc.createElement("span");
-    badge.textContent = text;
+    badge.textContent = result.verdict === VERDICT.IMPOSSIBLE ? text : `${text} ${Math.round(result.percentOfRecord)}%`;
     badge.title = tooltip(segment, result);
     badge.style.cssText = `background:${background};color:#fff;border-radius:3px;padding:1px 5px;font-size:11px;font-weight:600;cursor:help;`;
     wrapper.append(badge);
-    const link = activityLink(doc, effort, result.verdict);
+    const link = reportLink(doc, effort, result.verdict);
     if (link) wrapper.append(link);
     return wrapper;
   }
